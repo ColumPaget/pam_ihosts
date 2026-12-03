@@ -29,12 +29,12 @@ install: pam_ihosts.so
 	$(INSTALL) pam_ihosts.8 $(DESTDIR)$(mandir)/man8
 
 clean:
-	-rm -f *.o *.so
+	-rm -f *.o *.so *.orig
 	-rm -f config.log config.status */config.log */config.status
 	-rm -fr autom4te.cache */autom4te.cache
 
 distclean:
-	-rm -f *.o *.so
+	-rm -f *.o *.so *.orig
 	-rm -f config.log config.status */config.log */config.status Makefile */Makefile
 	-rm -fr autom4te.cache */autom4te.cache
 

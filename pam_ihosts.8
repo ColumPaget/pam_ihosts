@@ -23,28 +23,99 @@ pam_ihosts.so sets the following environment variables on login. Source IP addre
 \fbBeware\fP. pam_ihosts.so denies login by default for any user that it\(aqs specified to handle. Options must be supplied to indicate the mac-address, ip-address, country-code or region of hosts that are allowed to log in.
 
 
-.SH OPTIONS
+.SH CONFIGURATION
 
 .P
-PAM options that can be applied to configuration files in /etc/pam.d are as follows.
-.TP
-.B
-\fIuser=[user patterns]\fP
-Comma separated list of fnmatch (shell-style) patterns that identify users for whom this rule applies. To match all users either leave this out, leave it blank, or explicitly set it to "user\=*".  A \(aq!\(aq character at the start of the pattern allows inversion, so to match all users but root use: "user=!root"
+Configuration can be applied either within the /etc/pam.d config files (e.g. /etc/pam.d/sshd), like so:
+
+.IP
+.nf
+account    required  pam_ihosts.so user=root syslog allow\-ip=192.168.0.*
+.fi
+.ad b
+.P
+
+or by referencing a seperate config file, like so:
+
+.IP
+.nf
+account    required  pam_ihosts.so conf-file=/etc/pam_ihosts.conf
+.fi
+.ad b
+.P
+
+where in this example the /etc/pam_ihosts.conf config file would contain:
+
+
+.IP
+.nf
+user=root syslog allow\-ip=192.168.0.*
+.fi
+.ad b
+.P
+
+There is unfortunately one subtle difference between these two methods of configuration. Certain options are global in scope, meaning they do not match to "user=" matches. However, if seperate entries are put in the /etc/pam.d config files like so:
+
+
+.IP
+.nf
+account    required  pam_ihosts.so user=root conf-file=/etc/root.ihosts
+account    required  pam_ihosts.so user=admin conf-file=/etc/admin.ihosts
+.fi
+.ad b
+.P
+
+
+Then the setup will work as expected, with "root" logins using the config-file /etc/root.ihosts and "admin" logins using /etc/admin.ihosts. This is because this method of configuration launches entirely seperate pam_ihosts invocations, which load up their specified config file, but do nothing if the user doesn\(aqt match. This has the effect of allowing specifying a config file for a specific user.
+
+However, within those config files themselves the options "conf-file", "syslog" "debug" "verbose" and "script" are global in scope, and this cannot be controlled with a "user=" match, as the config file relates to only one invocation of pam_ihosts.
+
+
+.SH CONFIG OPTIONS
 .TP
 .B
 \fIconf-file=[path]\fP
-Specifies a path to a config file that can have any pam_ihosts options in it. The config file only applies to the current line in the pam config, so you can have, say, multiple entries in PAM config that have different user= matches, and different config files.
+Specifies a path to a config file that can have any pam_ihosts options in it. The config file only applies to the current line in the pam config, so you can have multiple entries in PAM config that have different user= matches, and different config files. The lines in the config file are each an independant match, so lines with a different "user=" prefix, for instance, are seperate rules.
 
 .TP
 .B
 \fIsyslog\fP
-Record events via syslog messages
+Record events via syslog messages. This is a global option that cannot be used with "user=" specifiers.
+
+.TP
+.B
+\fIdebug\fP
+send debugging info to syslog. This is a global option that cannot be used with "user=" specifiers. Implies "syslog".
+
+.TP
+.B
+\fIverbose\fP
+send verbose debugging info to syslog. This is a global option that cannot be used with "user=" specifiers. Implies "syslog".
+
+.TP
+.B
+\fIregion-files=[paths]\fP
+A comma-separated list of paths to files containing IP registrar assignments. Each path can be prefixed with "mmap:" in which case the program will use a shared mmap of the file (see MMAPPED FILES below). For more details see "REGIONS" below. This is a global option that cannot be used with "user=" specifiers.
 
 .TP
 .B
 \fIscript=[path]\fP
-Run script when a connection is either denied or allowed. Arguments passed to the script will be "ALLOW/DENY" "User", "IP", "Mac Address", "Device" and "Region". "Region" will be in the format "<registrar>:<countrycode>" so for example, "ripencc:GB".
+Run script when a connection is either denied or allowed. Arguments passed to the script will be "ALLOW/DENY" "User", "IP", "Mac Address", "Device" and "Region". "Region" will be in the format "<registrar>:<countrycode>" so for example, "ripencc:GB". This is a global option that cannot be used with "user=" specifiers.
+
+.TP
+.B
+\fIuser=[user patterns]\fP
+Comma separated list of fnmatch (shell-style) patterns that identify users for whom this rule applies. To match all users either leave this out, leave it blank, or explicitly set it to "user\=*".  A \(aq!\(aq character at the start of the pattern allows inversion, so to match all users but root use: "user=!root". This must PRECEED other settings in a line. All options below in this list can accept a "user=" specification before them to make them specific to a user.
+
+.TP
+.B
+\fIdeny\fP
+Used on it\(aqs own: deny all logins unless a later rule overrides this. Used in combination with "user=": deny access by this user unless a subsequent rule matches (usually if no rule matches a user, and there are no rules that match all users, then the user is allowed to login.
+
+.TP
+.B
+\fIreject\fP
+Used on it\(aqs own: deny all logins immediately, regardless of later rules. Used in combination with "user=": deny access by this user immediately, regardless of later rules.
 
 .TP
 .B
@@ -59,7 +130,7 @@ A comma-separated list of patterns that match hostnames (looked up from the ip-a
 .TP
 .B
 \fIallow-dyndns=[host]\fP
-A comma-separated list of hostnames (not patterns) that are allowed to log in (see 'DYNDNS' below).
+A comma-separated list of hostnames (not patterns) that are allowed to log in (see "DYNDNS" below).
 
 .TP
 .B
@@ -76,10 +147,6 @@ A comma-separated list of fnmatch patterns that match network device names that 
 \fIallow-region=[region]\fP
 A comma-separated list of fnmatch patterns that match region strings looked up in IP registrar files. Region strings are in the format "<registrar>:<countrycode>. This option requires you to supply the paths to the region files with the "region-files" option. For more details see "REGIONS" below.
 
-.TP
-.B
-\fIregion-files=[paths]\fP
-A comma-separated list of paths to files containing IP registrar assignments. Each path can be prefixed with "mmap:" in which case the program will use a shared mmap of the file (see MMAPPED FILES below). For more details see "REGIONS" below.
 
 .TP
 .B
@@ -138,8 +205,8 @@ Blacklist, whitelist and region file paths can be prefixed with "mmap:" In this 
 .P
 Allow root login only from 192.168.0.x
 
+.IP
 .nf
-
 account    required  pam_ihosts.so user=root syslog allow\-ip=192.168.0.*
 .fi
 .ad b
@@ -147,8 +214,8 @@ account    required  pam_ihosts.so user=root syslog allow\-ip=192.168.0.*
 .P
 For all users allow login only from two mac-addresses
 
+.IP
 .nf
-
 account    required  pam_ihosts.so user\=* allow\-mac=ff:c0:a8:e4:99:31,ff:c0:a8:f9:cc:01
 .fi
 .ad b
@@ -156,8 +223,8 @@ account    required  pam_ihosts.so user\=* allow\-mac=ff:c0:a8:e4:99:31,ff:c0:a8
 .P
 For all users other than root, allow login only from ip-addresses in Great Britain.
 
+.IP
 .nf
-
 account    required  pam_ihosts.so user=!root region\-files=/etc/ip\-lists/delegated\-afrinic\-latest,/etc/ip\-lists/delegated\-lacnic\-latest,/etc/ip\-lists/delegated\-apnic\-latest,/etc/ip\-lists/delegated\-ripencc\-latest allow\-region=ripencc:GB
 .fi
 .ad b
@@ -165,8 +232,8 @@ account    required  pam_ihosts.so user=!root region\-files=/etc/ip\-lists/deleg
 .P
 For all users, allow login only from Asia Pacific IPs.
 
+.IP
 .nf
-
 account    required  pam_ihosts.so user\=* region\-files=/etc/ip\-lists/delegated\-afrinic\-latest,/etc/ip\-lists/delegated\-lacnic\-latest,/etc/ip\-lists/delegated\-apnic\-latest,/etc/ip\-lists/delegated\-ripencc\-latest allow\-region=apnic:*
 .fi
 .ad b
@@ -174,8 +241,8 @@ account    required  pam_ihosts.so user\=* region\-files=/etc/ip\-lists/delegate
 .P
 Same as above, but perhaps more efficient, only look up regions in the apnic file.
 
+.IP
 .nf
-
 account    required  pam_ihosts.so user\=* region\-files=/etc/ip\-lists/delegated\-apnic\-latest allow\-region=apnic:*
 .fi
 .ad b
@@ -183,8 +250,8 @@ account    required  pam_ihosts.so user\=* region\-files=/etc/ip\-lists/delegate
 .P
 For all users, allow login only from Asia Pacific IPs. Use mmap shared memory for the afrinic and lacnic files.
 
+.IP
 .nf
-
 account    required  pam_ihosts.so user\=* region\-files=mmap:/etc/ip\-lists/delegated\-afrinic\-latest,mmap:/etc/ip\-lists/delegated\-lacnic\-latest,/etc/ip\-lists/delegated\-apnic\-latest,/etc/ip\-lists/delegated\-ripencc\-latest allow\-region=apnic:*
 .fi
 .ad b

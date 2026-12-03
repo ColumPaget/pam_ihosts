@@ -1,0 +1,70 @@
+v1.7 (2026-12-03)
+-----------------
+* parse lines in config-file as seperate 'rules'
+* added 'debug' and 'verbose' config settings
+* added 'deny' and 'reject' config settings
+
+v1.6 (2021-04-06)
+-----------------
+*  Added dyndns support
+
+v1.5.7 (2019-06-12)
+-------------------
+*  don't consider failure of strip to be a build failure
+*  sawdustdood@github suggested changes to build in freebsd
+
+
+v1.5.6 (2019-03-22)
+-------------------
+* allow comments in config-file like this: allow-ip 8.8.8.8  #Google DNS
+
+v1.5.5 (2019-02-28)
+-------------------
+*  change to compile command to prevent issues when compiling with -D_FORTIFY_SOURCE
+
+v1.5.4 (2017-01-14)
+--------------------
+* added IHOSTS_ADDRESS and IHOSTS_MAC environment variables
+* Sets IHOSTS_REGION environment variable with registrar/country information
+
+v1.5.2 (2016-04-04)
+-------------------
+* minor changes to pacify gcc warnings
+
+v1.5.1 (2016-04-04)
+-------------------
+* Removed 'FCLOSE' debugging line
+
+v1.5 (2016-04-02)
+-----------------
+* Added mmap support. Largefiles can be mmapped into memory by some long-lived program, and pam_ihosts can use the shared mapping, thus saving the time cost of loading the file from disk
+
+v1.5 (2016-01-27)
+-----------------
+* detect if PAM headers missing
+* now compiles on x86_64
+* DNS black/white list lookups added.
+
+v1.3.2 (2016-010-26)
+--------------------
+* script called correctly even if some arguments are null, 
+* memory leak fixed
+
+
+v1.3.1 (2015-11-23)
+-------------------
+* don't crash if rhost not set
+
+v1.3 (2015-10-25)
+-----------------
+* Added 'device' to script arguments. 
+* Added config file and scripts now work as intended
+
+v1.2 (2015-06-25)
+-----------------
+* IP6 support
+* Added support for blacklist/whitelist files
+* Add 127.x.x.x to local addresses
+* convert rhost hostnames to ip addresses
+* added man page
+

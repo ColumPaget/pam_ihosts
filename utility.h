@@ -7,6 +7,7 @@
 
 #include "common.h"
 
+#define StrValid(str) ( (str && (*(const char *) str != '\0')) ? TRUE : FALSE )
 #define StrLen(str) ( str ? strlen(str) : 0 )
 
 

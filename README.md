@@ -30,24 +30,79 @@ should work. The 'make install' stage will have to be done as root. This will co
 
 # CONFIGURATION
 
-pam_ihosts.so is configured by adding a line to the appropriate file in /etc/pam.d. So, for example, if we wish to add pam_ihosts to the 'sshd' service, we would add the following line to /etc/pam.d/sshd
+pam_ihosts.so is configured in two ways, both of which require adding a line to the appropriate file in /etc/pam.d. The entry in the /etc/pam.d file specifies that pam_ihosts should be called during login, and the config can either be passed as arguments to the entry, or a config-file can be specified.
+
+
+So, for example, if we wish to add pam_ihosts to the 'sshd' service, we would add the following line to /etc/pam.d/sshd
+
 ```
-auth    required  pam_ihosts.so user=root file=/etc/10k-common-passwords.txt
+account required  pam_ihosts.so syslog allow-ip=192.168.5.20,192.168.0.1
 ```
-This specifies that, for user root, we should check for ihosts in the file /etc/10k-common-passwords.txt, which is a cleartext list of commonly used passwords.
 
-*The config only relates to the specified user.* Other users will log in as normal. To make a configuration relate to all users, use the `'*'` wildcard.
+This example allows logins only from the two specified IP addresses.
 
-Configuration options are:
+pam_ihosts can be put in the 'auth' or 'account' parts of the pam setup, but 'account' is likely a better choice as it avoids issues of different 'auth' modules overriding each other. The 'account' section relates to checking that an account is valid after authentication (e.g. situations where the username and password are correct, but the account has been locked or is otherwise inactive) and using pam_ihosts here allows locking out logins from certain destinations even if the login credentials are correct.
 
-**user=[user patterns]**  
-Comma separated list of fnmatch (shell-style) patterns that identify users for whom this rule applies. To match all users either leave this out, leave it blank, or explicitly set it to 'user=\*'. A '!' character at the start of the pattern allows inversion, so to match all users but root use: 'user=!root'
+
+Alternatively pam_ihosts can be configured to use a config file, like so:
+
+```
+account required  pam_ihosts.so conf-file=/etc/pam_ihosts.conf
+```
+
+pam_ihosts configuration lines each represent a different check, whether they are in the config file or in the /etc/pam.d setup. This becomes important when using the 'user=' match to specifiy different rules for different users. If we have two users, alice and bob, we can configure their rules either by using the /etc/pam.d method:
+
+
+```
+account required  pam_ihosts.so user=alice allow-region=ripencc:FR
+account required  pam_ihosts.so user=bob allow-region=ripencc:GB
+```
+
+or by using 
+
+```
+account required  pam_ihosts.so conf-file=/etc/pam_ihosts.conf
+```
+
+along with a pam_ihosts.conf that looks like
+
+
+```
+user=alice allow-region=ripencc:FR
+user=bob allow-region=ripencc:GB
+```
+
+
+# CONFIG FORMAT
+
+**conf-file=[path]**
+Load settings from config-file at 'path'
 
 **syslog**  
-Record events via syslog messages
+Record events via syslog messages. This is a global option that cannot be used with 'user=' specifiers.
+
+
+**debug**
+send debugging info to syslog. This is a global option that cannot be used with 'user=' specifiers. Implies 'syslog'.
+
+**verbose**
+send verbose debugging info to syslog. This is a global option that cannot be used with 'user=' specifiers. Implies 'syslog'.
+
+**region-files=[path]**  
+A comma-separated list of paths to files containing IP registrar assignments. For more details see 'REGIONS' below. This is a global option that cannot be used with 'user=' specifiers.
 
 **script=[path]**  
-Run script in the event of a DENY. Arguments passed to the script will be 'User', 'IP', 'Mac Address' and 'Region'. 'Region' will be in the format `<registrar>:<countrycode>`, so for example, `ripencc:GB`.
+Run script when a login is allowed or denied. Arguments passed to the script will be "ALLOW/DENY", "User", "IP", "Mac Address" and "Region". "Region" will be in the format `<registrar>:<countrycode>`, so for example, `ripencc:GB`. This is a global option that cannot be used with "user=" specifiers.
+
+
+**user=[user patterns]**  
+Comma separated list of fnmatch (shell-style) patterns that identify users for whom this rule applies. To match all users either leave this out, leave it blank, or explicitly set it to 'user=\*'. A '!' character at the start of the pattern allows inversion, so to match all users but root use: 'user=!root'. This must PRECEED other settings in a line. All options below in this list can accept a 'user=' specification before them to make them specific to a user.
+
+**deny**
+Used on it's own: deny all logins unless a later rule overrides this. Used in combination with 'user=': deny access by this user unless a subsequent rule matches (usually if no rule matches a user, and there are no rules that match all users, then the user is allowed to login.
+
+**reject**
+Used on it's own: deny all logins immediately, regardless of later rules. Used in combination with 'user=': deny access by this user immediately, regardless of later rules.
 
 **allow-ip=[ip]**  
 **allow-ips=[ip]**  
@@ -76,9 +131,6 @@ A comma-separated list of fnmatch patterns that match network device names that 
 **allow-regions=[region]**  
 A comma-separated list of fnmatch patterns that match region strings looked up in IP registrar files. Region strings are in the format `<registrar>:<countrycode>`. This option requires you to supply the paths to the region files with the 'region-files' option. For more details see 'REGIONS' below.
 
-**region-files=[path]**  
-A comma-separated list of paths to files containing IP registrar assignments. For more details see 'REGIONS' below.
-
 **blacklist=[paths]**
 A comma-separated list of paths to files containing IP addresses, MAC addresses or hostnames that are \fBblacklisted\fP (denied login). The files must contain one item (ip address) per line. Each path can be prefixed with "mmap:" in which case the program will use a shared mmap of the file (see MMAPPED FILES below).
 
@@ -90,6 +142,7 @@ A comma-separated list of domains to use in dns-blacklist lookups. So, for insta
 
 **dnswhitelist=[domains]**
 A comma-separated list of domains to use in dns-whitelist lookups. So, for instance "dnswhitelist=whitelist.spamhaus.org,mylist.local" would check if the host was present in whitelist.spamhaus.org or mylist.local. Items for which a matching entry is returned are ALLOWED login. DNS lookups are not executed in parallel but one after the other, so unfortunately login can become slow if many lists are queried.
+
 
 
 # MAC address and device matches
